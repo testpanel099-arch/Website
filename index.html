@@ -5,99 +5,336 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitHub File Uploader</title>
 <style>
-  body { font-family: system-ui, sans-serif; background:#f4f4f9; display:flex;
-         justify-content:center; align-items:flex-start; min-height:100vh; margin:0; padding:20px; }
-  .card { background:#fff; padding:30px; border-radius:12px;
-          box-shadow:0 4px 20px rgba(0,0,0,.1); width:100%; max-width:560px; }
-  h1 { margin-top:0; font-size:1.3rem; text-align:center; }
-  h2 { font-size:1rem; margin:22px 0 10px; color:#374151; }
-  label { display:block; font-size:.85rem; color:#333; margin-top:12px; font-weight:600; }
-  input[type=text], input[type=password] { width:100%; padding:10px; margin-top:4px;
-    border:1px solid #ccc; border-radius:6px; box-sizing:border-box; font-size:.9rem; }
-  .row { display:flex; gap:10px; }
-  .row > div { flex:1; }
-  .drop { border:2px dashed #aaa; border-radius:10px; padding:28px 16px;
-          text-align:center; color:#555; cursor:pointer; margin-top:16px; }
-  .drop.hover { border-color:#2563eb; background:#eff6ff; }
-  .drop input { display:none; }
-  button { width:100%; padding:12px; background:#2563eb; color:#fff; border:0;
-           border-radius:8px; font-size:1rem; cursor:pointer; margin-top:16px; }
-  button:disabled { background:#93c5fd; cursor:not-allowed; }
-  .msg { padding:10px; border-radius:8px; margin-top:12px; font-size:.85rem; }
-  .ok { background:#dcfce7; color:#166534; }
-  .err { background:#fee2e2; color:#991b1b; }
-  .link { background:#eff6ff; padding:10px; border-radius:6px; margin-top:10px;
-          word-break:break-all; font-size:.85rem; }
-  .link a { color:#1d4ed8; }
-  small { color:#888; font-size:.75rem; display:block; margin-top:6px; }
-  .hidden { display:none; }
-  .target-info { background:#f3f4f6; padding:8px 12px; border-radius:6px;
-                 font-size:.8rem; color:#555; text-align:center; margin-top:12px;
-                 word-break:break-all; }
-  .file-list { margin-top:10px; }
-  .file-item { display:flex; align-items:center; gap:10px;
-               padding:10px 12px; border:1px solid #e5e7eb; border-radius:8px;
-               margin-bottom:8px; background:#fafafa; }
-  .file-item .name { flex:1; font-size:.85rem; color:#111; word-break:break-all; }
-  .file-item .name a { color:#1d4ed8; text-decoration:none; }
-  .file-item .name a:hover { text-decoration:underline; }
-  .file-item .size { font-size:.75rem; color:#888; white-space:nowrap; }
-  .del-btn { background:#dc2626; color:#fff; border:0; padding:6px 10px;
-             border-radius:6px; font-size:.75rem; cursor:pointer; }
-  .del-btn:hover { background:#b91c1c; }
-  .del-btn:disabled { background:#fca5a5; cursor:not-allowed; }
-  .empty { text-align:center; color:#888; font-size:.85rem; padding:14px; }
-  .refresh { background:#6b7280; margin-top:8px; font-size:.85rem; padding:8px; }
-  .refresh:hover { background:#4b5563; }
+  * { box-sizing: border-box; }
+  :root {
+    --bg1: #0f172a;
+    --bg2: #1e1b4b;
+    --card: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.12);
+    --accent: #6366f1;
+    --accent2: #8b5cf6;
+    --accent-glow: rgba(99,102,241,0.5);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --danger: #ef4444;
+    --success: #22c55e;
+  }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 50%, #0f172a 100%);
+    background-attachment: fixed;
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 30px 16px;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(99,102,241,0.15), transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(139,92,246,0.15), transparent 40%);
+    z-index: 0;
+  }
+  .card {
+    position: relative; z-index: 1;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 20px;
+    padding: 32px;
+    width: 100%; max-width: 580px;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6);
+    animation: slideUp .5s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  h1 {
+    margin: 0 0 24px; font-size: 1.6rem; text-align: center; font-weight: 700;
+    background: linear-gradient(135deg, #a5b4fc, #c4b5fd, #f0abfc);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: .95rem; margin: 28px 0 12px; color: var(--muted);
+    font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  label {
+    display: block; font-size: .78rem; color: var(--muted);
+    margin-top: 14px; font-weight: 600; letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 12px 14px; margin-top: 6px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; color: var(--text); font-size: .92rem;
+    transition: all .2s;
+    font-family: inherit;
+  }
+  input:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.2);
+    background: rgba(0,0,0,0.35);
+  }
+  input::placeholder { color: #475569; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+
+  /* Drop zone */
+  .drop {
+    display: block; border: 2px dashed rgba(255,255,255,0.2);
+    border-radius: 14px; padding: 32px 16px;
+    text-align: center; cursor: pointer; margin-top: 18px;
+    transition: all .25s ease;
+    background: rgba(255,255,255,0.02);
+  }
+  .drop:hover { border-color: var(--accent); background: rgba(99,102,241,0.08); }
+  .drop.hover {
+    border-color: var(--accent2);
+    background: rgba(139,92,246,0.15);
+    transform: scale(1.02);
+    box-shadow: 0 0 30px var(--accent-glow);
+  }
+  .drop input { display: none; }
+  .drop .icon { font-size: 2rem; margin-bottom: 8px; display: block; }
+  .drop strong { color: var(--text); font-size: 1rem; }
+  #fileName { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+
+  /* Buttons */
+  button {
+    width: 100%; padding: 13px 16px; margin-top: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; border: 0; border-radius: 10px;
+    font-size: .95rem; font-weight: 600; cursor: pointer;
+    transition: all .2s ease; font-family: inherit;
+    letter-spacing: 0.02em;
+    position: relative; overflow: hidden;
+  }
+  button::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    opacity: 0; transition: opacity .2s;
+  }
+  button:hover:not(:disabled)::before { opacity: 1; }
+  button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 25px -8px var(--accent-glow);
+  }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled {
+    opacity: 0.5; cursor: not-allowed;
+  }
+  button span { position: relative; z-index: 1; }
+
+  /* Progress bar */
+  .progress {
+    height: 6px; background: rgba(0,0,0,0.3);
+    border-radius: 3px; overflow: hidden; margin-top: 14px;
+    display: none;
+  }
+  .progress > div {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), #f0abfc);
+    transition: width .15s ease;
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+
+  /* Messages */
+  .msg {
+    padding: 12px 14px; border-radius: 10px; margin-top: 14px;
+    font-size: .85rem; display: flex; align-items: center; gap: 10px;
+    animation: slideDown .3s ease;
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .ok {
+    background: rgba(34,197,94,0.15);
+    border: 1px solid rgba(34,197,94,0.3);
+    color: #86efac;
+  }
+  .err {
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: #fca5a5;
+  }
+  .link {
+    background: rgba(99,102,241,0.1);
+    border: 1px solid rgba(99,102,241,0.25);
+    padding: 10px 12px; border-radius: 8px; margin-top: 8px;
+    word-break: break-all; font-size: .82rem;
+  }
+  .link a { color: #a5b4fc; }
+  .link a:hover { color: #c4b5fd; }
+
+  .target-info {
+    background: rgba(99,102,241,0.1);
+    border: 1px solid rgba(99,102,241,0.25);
+    padding: 10px 14px; border-radius: 10px;
+    font-size: .82rem; color: #c7d2fe; text-align: center;
+    word-break: break-all; font-family: 'Consolas', monospace;
+  }
+
+  /* File list */
+  .file-list { margin-top: 8px; }
+  .file-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; margin-bottom: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    transition: all .25s ease;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .file-item:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(99,102,241,0.4);
+    transform: translateX(3px);
+  }
+  .file-item.removing {
+    opacity: 0; transform: translateX(40px);
+    transition: all .3s ease;
+  }
+  .file-item .name {
+    flex: 1; font-size: .88rem; word-break: break-all;
+    font-family: 'Consolas', 'SF Mono', monospace;
+  }
+  .file-item .name a {
+    color: #e0e7ff; text-decoration: none;
+    transition: color .2s;
+  }
+  .file-item .name a:hover { color: #a5b4fc; text-decoration: underline; }
+  .file-item .size {
+    font-size: .72rem; color: var(--muted);
+    white-space: nowrap; background: rgba(0,0,0,0.3);
+    padding: 3px 8px; border-radius: 5px;
+  }
+  .del-btn {
+    width: auto; margin: 0; padding: 6px 12px;
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: #fca5a5; font-size: .75rem;
+    border-radius: 6px; cursor: pointer;
+    transition: all .2s;
+  }
+  .del-btn:hover:not(:disabled) {
+    background: var(--danger); color: #fff;
+    transform: scale(1.05);
+    box-shadow: 0 0 15px rgba(239,68,68,0.4);
+  }
+  .del-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .del-btn::before { display: none; }
+
+  .empty {
+    text-align: center; color: var(--muted);
+    font-size: .85rem; padding: 24px 14px;
+    background: rgba(255,255,255,0.02);
+    border: 1px dashed rgba(255,255,255,0.08);
+    border-radius: 10px;
+  }
+
+  .refresh {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text); font-size: .82rem;
+    padding: 9px; margin-top: 10px;
+  }
+  .refresh::before { display: none; }
+  .refresh:hover:not(:disabled) {
+    background: rgba(255,255,255,0.15);
+    box-shadow: 0 0 15px rgba(255,255,255,0.1);
+  }
+
+  /* Toast notifications */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: rgba(15,23,42,0.95);
+    border: 1px solid rgba(255,255,255,0.15);
+    backdrop-filter: blur(20px);
+    padding: 12px 20px; border-radius: 10px;
+    font-size: .85rem; color: var(--text);
+    opacity: 0; transition: all .3s ease;
+    z-index: 1000; pointer-events: none;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    max-width: 90vw;
+  }
+  #toast.show {
+    opacity: 1; transform: translateX(-50%) translateY(0);
+  }
+  #toast.success { border-color: rgba(34,197,94,0.5); color: #86efac; }
+  #toast.error   { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+
+  .hidden { display: none; }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>📤 GitHub File Uploader</h1>
 
-  <!-- ===== SETUP VIEW (first time only) ===== -->
+  <!-- ===== SETUP VIEW ===== -->
   <div id="setupView">
     <label>GitHub Token</label>
-    <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx">
+    <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx" autocomplete="off">
 
     <div class="row">
       <div>
         <label>Username</label>
-        <input type="text" id="owner" placeholder="johndoe">
+        <input type="text" id="owner" placeholder="johndoe" autocomplete="off">
       </div>
       <div>
         <label>Repository</label>
-        <input type="text" id="repo" placeholder="my-repo">
+        <input type="text" id="repo" placeholder="my-repo" autocomplete="off">
       </div>
     </div>
 
-    <label>Target folder (leave empty for root)</label>
-    <input type="text" id="folder" placeholder="uploads">
+    <label>Target folder</label>
+    <input type="text" id="folder" placeholder="uploads" autocomplete="off">
 
-    <button id="saveBtn">💾 Save Settings (permanent)</button>
+    <button id="saveBtn"><span>💾 Save Settings</span></button>
     <div id="setupMsg"></div>
   </div>
 
-  <!-- ===== UPLOAD VIEW (after settings saved) ===== -->
+  <!-- ===== UPLOAD VIEW ===== -->
   <div id="uploadView" class="hidden">
     <div class="target-info" id="targetInfo"></div>
 
     <label class="drop" id="dropZone">
       <input type="file" id="fileInput">
-      <div>📁 <strong>Click or drag a file here</strong></div>
-      <div id="fileName" style="font-size:.8rem;color:#888">No file selected</div>
+      <span class="icon">☁️</span>
+      <div><strong>Click or drag a file here</strong></div>
+      <div id="fileName">No file selected</div>
     </label>
 
-    <button id="uploadBtn">Upload to GitHub</button>
-    <div id="msgBox"></div>
+    <div class="progress" id="progress"><div id="bar"></div></div>
+
+    <button id="uploadBtn"><span>🚀 Upload to GitHub</span></button>
 
     <h2>📂 Uploaded Files</h2>
     <div id="fileList" class="file-list">
       <div class="empty">Loading...</div>
     </div>
-    <button id="refreshBtn" class="refresh">🔄 Refresh list</button>
+    <button id="refreshBtn" class="refresh"><span>🔄 Refresh list</span></button>
   </div>
 </div>
+
+<div id="toast"></div>
 
 <script>
 const KEYS = {
@@ -107,24 +344,38 @@ const KEYS = {
   folder: 'gh_uploader_folder'
 };
 
-const setupView   = document.getElementById('setupView');
-const uploadView  = document.getElementById('uploadView');
-const tokenInput  = document.getElementById('token');
-const ownerInput  = document.getElementById('owner');
-const repoInput   = document.getElementById('repo');
-const folderInput = document.getElementById('folder');
-const saveBtn     = document.getElementById('saveBtn');
-const setupMsg    = document.getElementById('setupMsg');
-const targetInfo  = document.getElementById('targetInfo');
-const fileInput   = document.getElementById('fileInput');
-const fileName    = document.getElementById('fileName');
-const uploadBtn   = document.getElementById('uploadBtn');
-const msgBox      = document.getElementById('msgBox');
-const dropZone    = document.getElementById('dropZone');
-const fileList    = document.getElementById('fileList');
-const refreshBtn  = document.getElementById('refreshBtn');
+const $ = id => document.getElementById(id);
+const setupView  = $('setupView');
+const uploadView = $('uploadView');
+const tokenInput = $('token');
+const ownerInput = $('owner');
+const repoInput  = $('repo');
+const folderInput= $('folder');
+const saveBtn    = $('saveBtn');
+const setupMsg   = $('setupMsg');
+const targetInfo = $('targetInfo');
+const fileInput  = $('fileInput');
+const fileName   = $('fileName');
+const uploadBtn  = $('uploadBtn');
+const dropZone   = $('dropZone');
+const fileList   = $('fileList');
+const refreshBtn = $('refreshBtn');
+const progress   = $('progress');
+const bar        = $('bar');
+const toast      = $('toast');
 
-// ---- On page load ----
+// ---- Toast helper ----
+let toastTimer;
+function showToast(msg, type = '') {
+  toast.textContent = msg;
+  toast.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.className = type;
+  }, 3000);
+}
+
+// ---- Init ----
 (function init() {
   const t = localStorage.getItem(KEYS.token);
   const o = localStorage.getItem(KEYS.owner);
@@ -144,16 +395,16 @@ const refreshBtn  = document.getElementById('refreshBtn');
   }
 })();
 
-// ---- Save settings (permanent) ----
+// ---- Save settings ----
 saveBtn.addEventListener('click', () => {
   const t = tokenInput.value.trim();
   const o = ownerInput.value.trim();
   const r = repoInput.value.trim();
   const f = folderInput.value.trim().replace(/^\/+|\/+$/g, '');
 
-  if (!t) { setupMsg.innerHTML = '<div class="msg err">Enter your GitHub token.</div>'; return; }
-  if (!o) { setupMsg.innerHTML = '<div class="msg err">Enter your GitHub username.</div>'; return; }
-  if (!r) { setupMsg.innerHTML = '<div class="msg err">Enter the repository name.</div>'; return; }
+  if (!t) { setupMsg.innerHTML = '<div class="msg err">❌ Enter your GitHub token.</div>'; return; }
+  if (!o) { setupMsg.innerHTML = '<div class="msg err">❌ Enter your GitHub username.</div>'; return; }
+  if (!r) { setupMsg.innerHTML = '<div class="msg err">❌ Enter the repository name.</div>'; return; }
 
   localStorage.setItem(KEYS.token,  t);
   localStorage.setItem(KEYS.owner,  o);
@@ -162,20 +413,20 @@ saveBtn.addEventListener('click', () => {
 
   showUploadView(o, r, f);
   loadFileList();
+  showToast('✅ Settings saved', 'success');
 });
 
 function showUploadView(owner, repo, folder) {
   const target = folder ? `${owner}/${repo}/${folder}` : `${owner}/${repo}`;
-  targetInfo.textContent = '📂 Uploading to: ' + target;
+  targetInfo.textContent = '📂 ' + target;
 
   setupView.classList.add('hidden');
   uploadView.classList.remove('hidden');
-  msgBox.innerHTML = '';
   fileInput.value = '';
   fileName.textContent = 'No file selected';
 }
 
-// ---- File selection & drag/drop ----
+// ---- File selection ----
 fileInput.addEventListener('change', () => {
   fileName.textContent = fileInput.files[0] ? fileInput.files[0].name : 'No file selected';
 });
@@ -200,18 +451,27 @@ uploadBtn.addEventListener('click', async () => {
   const folder = localStorage.getItem(KEYS.folder) || '';
   const file   = fileInput.files[0];
 
-  if (!file) { showMsg('Select a file.', false); return; }
+  if (!file) { showToast('Select a file first', 'error'); return; }
   if (file.size > 75 * 1024 * 1024) {
-    showMsg('File too large (max ~75 MB).', false); return;
+    showToast('File too large (max ~75 MB)', 'error'); return;
   }
 
   uploadBtn.disabled = true;
-  showMsg('Uploading...', true);
+  uploadBtn.innerHTML = '<span><span class="spinner"></span> Uploading...</span>';
+  progress.style.display = 'block';
+  bar.style.width = '0%';
 
   try {
     const base64 = await readFileAsBase64(file);
     const path = folder ? `${folder}/${file.name}` : file.name;
     const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(path)}`;
+
+    // Simulate progress while reading/uploading
+    let pct = 0;
+    const progTimer = setInterval(() => {
+      pct = Math.min(pct + 7, 85);
+      bar.style.width = pct + '%';
+    }, 150);
 
     let sha = null;
     const getRes = await fetch(apiUrl, {
@@ -232,34 +492,39 @@ uploadBtn.addEventListener('click', async () => {
       body: JSON.stringify(body)
     });
 
+    clearInterval(progTimer);
+    bar.style.width = '100%';
+
     const result = await putRes.json();
 
     if (putRes.ok) {
-      showMsg('✅ Upload successful!', true);
+      showToast('✅ Uploaded successfully!', 'success');
       fileInput.value = '';
       fileName.textContent = 'No file selected';
-      loadFileList();
+      await loadFileList();
     } else {
-      showMsg(`Upload failed: ${result.message || putRes.status}`, false);
+      showToast(`❌ Upload failed: ${result.message || putRes.status}`, 'error');
     }
   } catch (err) {
-    showMsg(`Error: ${err.message}`, false);
+    showToast(`❌ Error: ${err.message}`, 'error');
   } finally {
     uploadBtn.disabled = false;
+    uploadBtn.innerHTML = '<span>🚀 Upload to GitHub</span>';
+    setTimeout(() => { progress.style.display = 'none'; bar.style.width = '0%'; }, 800);
   }
 });
 
-// ---- Load file list from GitHub ----
+// ---- Load file list ----
 async function loadFileList() {
   const token  = localStorage.getItem(KEYS.token)  || '';
   const owner  = localStorage.getItem(KEYS.owner)  || '';
   const repo   = localStorage.getItem(KEYS.repo)   || '';
   const folder = localStorage.getItem(KEYS.folder) || '';
 
-  fileList.innerHTML = '<div class="empty">Loading...</div>';
+  fileList.innerHTML = '<div class="empty"><span class="spinner"></span> Loading...</div>';
 
   if (!folder) {
-    fileList.innerHTML = '<div class="empty">No folder set — set a folder name to see uploaded files.</div>';
+    fileList.innerHTML = '<div class="empty">No folder set — add a folder name to track files.</div>';
     return;
   }
 
@@ -270,11 +535,11 @@ async function loadFileList() {
     });
 
     if (res.status === 404) {
-      fileList.innerHTML = '<div class="empty">No files uploaded yet.</div>';
+      fileList.innerHTML = '<div class="empty">📭 No files uploaded yet.<br><small>Upload one above to get started.</small></div>';
       return;
     }
     if (!res.ok) {
-      fileList.innerHTML = `<div class="empty">Could not load list (${res.status})</div>`;
+      fileList.innerHTML = `<div class="empty">⚠️ Could not load list (${res.status})</div>`;
       return;
     }
 
@@ -282,7 +547,7 @@ async function loadFileList() {
     const files = Array.isArray(data) ? data.filter(f => f.type === 'file') : [];
 
     if (files.length === 0) {
-      fileList.innerHTML = '<div class="empty">No files uploaded yet.</div>';
+      fileList.innerHTML = '<div class="empty">📭 No files uploaded yet.</div>';
       return;
     }
 
@@ -291,35 +556,39 @@ async function loadFileList() {
       const sizeMB = (f.size / 1024 / 1024).toFixed(2);
       const item = document.createElement('div');
       item.className = 'file-item';
+      item.dataset.path = f.path;
       item.innerHTML = `
         <div class="name">
-          <a href="${f.download_url}" target="_blank" rel="noopener">${f.name}</a>
+          <a href="${f.download_url}" target="_blank" rel="noopener">${escapeHtml(f.name)}</a>
         </div>
         <div class="size">${sizeMB} MB</div>
-        <button class="del-btn" data-path="${f.path}" data-sha="${f.sha}">🗑 Delete</button>
+        <button class="del-btn" data-path="${escapeHtml(f.path)}" data-sha="${f.sha}">🗑 Delete</button>
       `;
       fileList.appendChild(item);
     });
 
-    // Attach delete handlers
     fileList.querySelectorAll('.del-btn').forEach(b => {
-      b.addEventListener('click', () => deleteFile(b.dataset.path, b.dataset.sha, b));
+      b.addEventListener('click', () => deleteFile(b, b.dataset.path, b.dataset.sha));
     });
   } catch (err) {
-    fileList.innerHTML = `<div class="empty">Error: ${err.message}</div>`;
+    fileList.innerHTML = `<div class="empty">⚠️ Error: ${escapeHtml(err.message)}</div>`;
   }
 }
 
-// ---- Delete a file ----
-async function deleteFile(path, sha, buttonEl) {
-  if (!confirm(`Delete "${path.split('/').pop()}" from GitHub?`)) return;
+// ---- Delete file (optimistic UI removal) ----
+async function deleteFile(buttonEl, path, sha) {
+  const fname = path.split('/').pop();
+  if (!confirm(`Delete "${fname}" from GitHub?`)) return;
 
   const token = localStorage.getItem(KEYS.token) || '';
   const owner = localStorage.getItem(KEYS.owner) || '';
   const repo  = localStorage.getItem(KEYS.repo)  || '';
 
+  const item = buttonEl.closest('.file-item');
+
   buttonEl.disabled = true;
   buttonEl.textContent = '...';
+  if (item) item.classList.add('removing');
 
   try {
     const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(path)}`;
@@ -337,21 +606,30 @@ async function deleteFile(path, sha, buttonEl) {
     });
 
     if (res.ok) {
-      loadFileList();
+      // ✅ Remove from DOM immediately (no full reload)
+      if (item) item.remove();
+      showToast(`🗑 Deleted "${fname}"`, 'success');
+
+      // If list is now empty, show empty state
+      if (fileList.querySelectorAll('.file-item').length === 0) {
+        fileList.innerHTML = '<div class="empty">📭 No files uploaded yet.</div>';
+      }
     } else {
-      const result = await res.json();
-      alert(`Delete failed: ${result.message || res.status}`);
+      // ❌ Failed → restore item
+      const result = await res.json().catch(() => ({}));
+      if (item) item.classList.remove('removing');
       buttonEl.disabled = false;
       buttonEl.textContent = '🗑 Delete';
+      showToast(`❌ Delete failed: ${result.message || res.status}`, 'error');
     }
   } catch (err) {
-    alert(`Error: ${err.message}`);
+    if (item) item.classList.remove('removing');
     buttonEl.disabled = false;
     buttonEl.textContent = '🗑 Delete';
+    showToast(`❌ Error: ${err.message}`, 'error');
   }
 }
 
-// ---- Refresh button ----
 refreshBtn.addEventListener('click', loadFileList);
 
 function readFileAsBase64(file) {
@@ -363,8 +641,10 @@ function readFileAsBase64(file) {
   });
 }
 
-function showMsg(text, ok) {
-  msgBox.innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${text}</div>`;
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
 }
 </script>
 </body>
