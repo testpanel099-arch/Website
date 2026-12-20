@@ -8,12 +8,14 @@
   body { font-family: system-ui, sans-serif; background:#f4f4f9; display:flex;
          justify-content:center; align-items:center; min-height:100vh; margin:0; padding:20px; }
   .card { background:#fff; padding:30px; border-radius:12px;
-          box-shadow:0 4px 20px rgba(0,0,0,.1); width:100%; max-width:560px; }
+          box-shadow:0 4px 20px rgba(0,0,0,.1); width:100%; max-width:520px; }
   h1 { margin-top:0; font-size:1.3rem; text-align:center; }
   label { display:block; font-size:.85rem; color:#333; margin-top:12px; font-weight:600; }
   input[type=text], input[type=password] { width:100%; padding:10px; margin-top:4px;
     border:1px solid #ccc; border-radius:6px; box-sizing:border-box; font-size:.9rem; }
-  .drop { border:2px dashed #aaa; border-radius:10px; padding:24px 16px;
+  .row { display:flex; gap:10px; }
+  .row > div { flex:1; }
+  .drop { border:2px dashed #aaa; border-radius:10px; padding:28px 16px;
           text-align:center; color:#555; cursor:pointer; margin-top:16px; }
   .drop.hover { border-color:#2563eb; background:#eff6ff; }
   .drop input { display:none; }
@@ -26,48 +28,155 @@
   .link { background:#eff6ff; padding:10px; border-radius:6px; margin-top:10px;
           word-break:break-all; font-size:.85rem; }
   .link a { color:#1d4ed8; }
-  small { color:#888; font-size:.75rem; }
+  small { color:#888; font-size:.75rem; display:block; margin-top:6px; }
+  .gear { text-align:center; margin-top:18px; }
+  .gear a { color:#6b7280; font-size:.8rem; text-decoration:none; cursor:pointer; }
+  .gear a:hover { text-decoration:underline; color:#2563eb; }
+  .hidden { display:none; }
+  .target-info { background:#f3f4f6; padding:8px 12px; border-radius:6px;
+                 font-size:.8rem; color:#555; text-align:center; margin-top:12px;
+                 word-break:break-all; }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>📤 Upload File to GitHub Repo</h1>
+  <h1>📤 GitHub File Uploader</h1>
 
-  <label>GitHub Token (needs <code>repo</code> scope)</label>
-  <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx">
+  <!-- ===== SETUP VIEW (shown first time or when editing) ===== -->
+  <div id="setupView">
+    <label>GitHub Token</label>
+    <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx">
 
-  <label>Repository (owner/repo)</label>
-  <input type="text" id="repo" placeholder="yourname/yourrepo">
+    <div class="row">
+      <div>
+        <label>Username</label>
+        <input type="text" id="owner" placeholder="johndoe">
+      </div>
+      <div>
+        <label>Repository</label>
+        <input type="text" id="repo" placeholder="my-repo">
+      </div>
+    </div>
 
-  <label>Target folder (optional)</label>
-  <input type="text" id="folder" placeholder="uploads" value="uploads">
+    <label>Target folder (leave empty for root)</label>
+    <input type="text" id="folder" placeholder="uploads">
 
-  <label>File</label>
-  <label class="drop" id="dropZone">
-    <input type="file" id="fileInput">
-    <div>📁 <strong>Click or drag a file here</strong></div>
-    <div id="fileName" style="font-size:.8rem;color:#888">No file selected</div>
-  </label>
+    <button id="saveBtn">💾 Save Settings</button>
+    <div id="setupMsg"></div>
+  </div>
 
-  <button id="btn">Upload to GitHub</button>
-  <div id="msgBox"></div>
-  <small>Token is only used in your browser and is not sent anywhere else.</small>
+  <!-- ===== UPLOAD VIEW (shown after settings saved) ===== -->
+  <div id="uploadView" class="hidden">
+    <div class="target-info" id="targetInfo"></div>
+
+    <label class="drop" id="dropZone">
+      <input type="file" id="fileInput">
+      <div>📁 <strong>Click or drag a file here</strong></div>
+      <div id="fileName" style="font-size:.8rem;color:#888">No file selected</div>
+    </label>
+
+    <button id="uploadBtn">Upload to GitHub</button>
+    <div id="msgBox"></div>
+
+    <div class="gear">
+      <a id="changeSettings">⚙️ Change settings</a>
+    </div>
+  </div>
 </div>
 
 <script>
-const tokenInput = document.getElementById('token');
-const repoInput  = document.getElementById('repo');
-const folderInput= document.getElementById('folder');
-const fileInput  = document.getElementById('fileInput');
-const fileName   = document.getElementById('fileName');
-const btn        = document.getElementById('btn');
-const msgBox     = document.getElementById('msgBox');
-const dropZone   = document.getElementById('dropZone');
+const KEYS = {
+  token:  'gh_uploader_token',
+  owner:  'gh_uploader_owner',
+  repo:   'gh_uploader_repo',
+  folder: 'gh_uploader_folder'
+};
 
+const setupView   = document.getElementById('setupView');
+const uploadView  = document.getElementById('uploadView');
+const tokenInput  = document.getElementById('token');
+const ownerInput  = document.getElementById('owner');
+const repoInput   = document.getElementById('repo');
+const folderInput = document.getElementById('folder');
+const saveBtn     = document.getElementById('saveBtn');
+const setupMsg    = document.getElementById('setupMsg');
+const targetInfo  = document.getElementById('targetInfo');
+const fileInput   = document.getElementById('fileInput');
+const fileName    = document.getElementById('fileName');
+const uploadBtn   = document.getElementById('uploadBtn');
+const msgBox      = document.getElementById('msgBox');
+const dropZone    = document.getElementById('dropZone');
+const changeLink  = document.getElementById('changeSettings');
+
+// ---- On page load: decide which view to show ----
+(function init() {
+  const t = localStorage.getItem(KEYS.token);
+  const o = localStorage.getItem(KEYS.owner);
+  const r = localStorage.getItem(KEYS.repo);
+  const f = localStorage.getItem(KEYS.folder) ?? '';
+
+  if (t && o && r) {
+    // Settings already saved → go straight to upload view
+    showUploadView(o, r, f);
+  } else {
+    // First time → show setup form
+    tokenInput.value  = t || '';
+    ownerInput.value  = o || '';
+    repoInput.value   = r || '';
+    folderInput.value = f;
+    setupView.classList.remove('hidden');
+    uploadView.classList.add('hidden');
+  }
+})();
+
+// ---- Save settings ----
+saveBtn.addEventListener('click', () => {
+  const t = tokenInput.value.trim();
+  const o = ownerInput.value.trim();
+  const r = repoInput.value.trim();
+  const f = folderInput.value.trim().replace(/^\/+|\/+$/g, '');
+
+  if (!t) { setupMsg.innerHTML = '<div class="msg err">Enter your GitHub token.</div>'; return; }
+  if (!o) { setupMsg.innerHTML = '<div class="msg err">Enter your GitHub username.</div>'; return; }
+  if (!r) { setupMsg.innerHTML = '<div class="msg err">Enter the repository name.</div>'; return; }
+
+  localStorage.setItem(KEYS.token,  t);
+  localStorage.setItem(KEYS.owner,  o);
+  localStorage.setItem(KEYS.repo,   r);
+  localStorage.setItem(KEYS.folder, f);
+
+  showUploadView(o, r, f);
+});
+
+// ---- Switch to upload view ----
+function showUploadView(owner, repo, folder) {
+  const target = folder ? `${owner}/${repo}/${folder}` : `${owner}/${repo}`;
+  targetInfo.textContent = '📂 Uploading to: ' + target;
+
+  setupView.classList.add('hidden');
+  uploadView.classList.remove('hidden');
+  msgBox.innerHTML = '';
+  fileInput.value = '';
+  fileName.textContent = 'No file selected';
+}
+
+// ---- Change settings link ----
+changeLink.addEventListener('click', () => {
+  // Pre-fill with current values
+  tokenInput.value  = localStorage.getItem(KEYS.token)  || '';
+  ownerInput.value  = localStorage.getItem(KEYS.owner)  || '';
+  repoInput.value   = localStorage.getItem(KEYS.repo)   || '';
+  folderInput.value = localStorage.getItem(KEYS.folder) || '';
+
+  setupMsg.innerHTML = '';
+  uploadView.classList.add('hidden');
+  setupView.classList.remove('hidden');
+});
+
+// ---- File selection & drag/drop ----
 fileInput.addEventListener('change', () => {
   fileName.textContent = fileInput.files[0] ? fileInput.files[0].name : 'No file selected';
 });
-
 ['dragover','dragenter'].forEach(e => dropZone.addEventListener(e, ev => {
   ev.preventDefault(); dropZone.classList.add('hover');
 }));
@@ -81,32 +190,31 @@ dropZone.addEventListener('drop', ev => {
   }
 });
 
-btn.addEventListener('click', async () => {
-  const token = tokenInput.value.trim();
-  const repo  = repoInput.value.trim();
-  const folder= folderInput.value.trim().replace(/^\/+|\/+$/g, '');
-  const file  = fileInput.files[0];
+// ---- Upload ----
+uploadBtn.addEventListener('click', async () => {
+  const token  = localStorage.getItem(KEYS.token)  || '';
+  const owner  = localStorage.getItem(KEYS.owner)  || '';
+  const repo   = localStorage.getItem(KEYS.repo)   || '';
+  const folder = localStorage.getItem(KEYS.folder) || '';
+  const file   = fileInput.files[0];
 
-  if (!token || !repo || !file) {
-    showMsg('Please fill in Token, Repository, and select a file.', false);
+  if (!token || !owner || !repo) {
+    showMsg('Settings missing. Click "Change settings".', false);
     return;
   }
-  if (!repo.includes('/')) {
-    showMsg('Repository format must be owner/repo', false);
-    return;
+  if (!file) { showMsg('Select a file.', false); return; }
+  if (file.size > 75 * 1024 * 1024) {
+    showMsg('File too large (max ~75 MB).', false); return;
   }
 
-  btn.disabled = true;
-  showMsg('Reading file...', true);
+  uploadBtn.disabled = true;
+  showMsg('Uploading...', true);
 
   try {
-    // 1. Read file as Base64
     const base64 = await readFileAsBase64(file);
-    const [owner, repoName] = repo.split('/');
     const path = folder ? `${folder}/${file.name}` : file.name;
-    const apiUrl = `https://api.github.com/repos/${owner}/${repoName}/contents/${encodeURIComponent(path)}`;
+    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(path)}`;
 
-    // 2. Check if file exists (need SHA for update)
     let sha = null;
     const getRes = await fetch(apiUrl, {
       headers: {
@@ -119,11 +227,7 @@ btn.addEventListener('click', async () => {
       sha = data.sha;
     }
 
-    // 3. PUT file
-    const body = {
-      message: `Upload ${file.name}`,
-      content: base64
-    };
+    const body = { message: `Upload ${file.name}`, content: base64 };
     if (sha) body.sha = sha;
 
     const putRes = await fetch(apiUrl, {
@@ -139,15 +243,13 @@ btn.addEventListener('click', async () => {
     const result = await putRes.json();
 
     if (putRes.ok) {
-      const htmlUrl = result.content.html_url;
-      const rawUrl  = result.content.download_url;
       msgBox.innerHTML = `
         <div class="msg ok">✅ Upload successful!</div>
         <div class="link">
           <strong>File page:</strong><br>
-          <a href="${htmlUrl}" target="_blank">${htmlUrl}</a><br><br>
+          <a href="${result.content.html_url}" target="_blank">${result.content.html_url}</a><br><br>
           <strong>Direct download:</strong><br>
-          <a href="${rawUrl}" target="_blank">${rawUrl}</a>
+          <a href="${result.content.download_url}" target="_blank">${result.content.download_url}</a>
         </div>`;
     } else {
       showMsg(`Upload failed: ${result.message || putRes.status}`, false);
@@ -155,7 +257,7 @@ btn.addEventListener('click', async () => {
   } catch (err) {
     showMsg(`Error: ${err.message}`, false);
   } finally {
-    btn.disabled = false;
+    uploadBtn.disabled = false;
   }
 });
 
