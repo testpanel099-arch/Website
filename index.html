@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub File Uploader</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#f4f4f9; display:flex;
+         justify-content:center; align-items:center; min-height:100vh; margin:0; padding:20px; }
+  .card { background:#fff; padding:30px; border-radius:12px;
+          box-shadow:0 4px 20px rgba(0,0,0,.1); width:100%; max-width:560px; }
+  h1 { margin-top:0; font-size:1.3rem; text-align:center; }
+  label { display:block; font-size:.85rem; color:#333; margin-top:12px; font-weight:600; }
+  input[type=text], input[type=password] { width:100%; padding:10px; margin-top:4px;
+    border:1px solid #ccc; border-radius:6px; box-sizing:border-box; font-size:.9rem; }
+  .drop { border:2px dashed #aaa; border-radius:10px; padding:24px 16px;
+          text-align:center; color:#555; cursor:pointer; margin-top:16px; }
+  .drop.hover { border-color:#2563eb; background:#eff6ff; }
+  .drop input { display:none; }
+  button { width:100%; padding:12px; background:#2563eb; color:#fff; border:0;
+           border-radius:8px; font-size:1rem; cursor:pointer; margin-top:16px; }
+  button:disabled { background:#93c5fd; cursor:not-allowed; }
+  .msg { padding:10px; border-radius:8px; margin-top:12px; font-size:.85rem; }
+  .ok { background:#dcfce7; color:#166534; }
+  .err { background:#fee2e2; color:#991b1b; }
+  .link { background:#eff6ff; padding:10px; border-radius:6px; margin-top:10px;
+          word-break:break-all; font-size:.85rem; }
+  .link a { color:#1d4ed8; }
+  small { color:#888; font-size:.75rem; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📤 Upload File to GitHub Repo</h1>
+
+  <label>GitHub Token (needs <code>repo</code> scope)</label>
+  <input type="password" id="token" placeholder="ghp_xxxxxxxxxxxx">
+
+  <label>Repository (owner/repo)</label>
+  <input type="text" id="repo" placeholder="yourname/yourrepo">
+
+  <label>Target folder (optional)</label>
+  <input type="text" id="folder" placeholder="uploads" value="uploads">
+
+  <label>File</label>
+  <label class="drop" id="dropZone">
+    <input type="file" id="fileInput">
+    <div>📁 <strong>Click or drag a file here</strong></div>
+    <div id="fileName" style="font-size:.8rem;color:#888">No file selected</div>
+  </label>
+
+  <button id="btn">Upload to GitHub</button>
+  <div id="msgBox"></div>
+  <small>Token is only used in your browser and is not sent anywhere else.</small>
+</div>
+
+<script>
+const tokenInput = document.getElementById('token');
+const repoInput  = document.getElementById('repo');
+const folderInput= document.getElementById('folder');
+const fileInput  = document.getElementById('fileInput');
+const fileName   = document.getElementById('fileName');
+const btn        = document.getElementById('btn');
+const msgBox     = document.getElementById('msgBox');
+const dropZone   = document.getElementById('dropZone');
+
+fileInput.addEventListener('change', () => {
+  fileName.textContent = fileInput.files[0] ? fileInput.files[0].name : 'No file selected';
+});
+
+['dragover','dragenter'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.add('hover');
+}));
+['dragleave','drop'].forEach(e => dropZone.addEventListener(e, ev => {
+  ev.preventDefault(); dropZone.classList.remove('hover');
+}));
+dropZone.addEventListener('drop', ev => {
+  if (ev.dataTransfer.files.length) {
+    fileInput.files = ev.dataTransfer.files;
+    fileName.textContent = fileInput.files[0].name;
+  }
+});
+
+btn.addEventListener('click', async () => {
+  const token = tokenInput.value.trim();
+  const repo  = repoInput.value.trim();
+  const folder= folderInput.value.trim().replace(/^\/+|\/+$/g, '');
+  const file  = fileInput.files[0];
+
+  if (!token || !repo || !file) {
+    showMsg('Please fill in Token, Repository, and select a file.', false);
+    return;
+  }
+  if (!repo.includes('/')) {
+    showMsg('Repository format must be owner/repo', false);
+    return;
+  }
+
+  btn.disabled = true;
+  showMsg('Reading file...', true);
+
+  try {
+    // 1. Read file as Base64
+    const base64 = await readFileAsBase64(file);
+    const [owner, repoName] = repo.split('/');
+    const path = folder ? `${folder}/${file.name}` : file.name;
+    const apiUrl = `https://api.github.com/repos/${owner}/${repoName}/contents/${encodeURIComponent(path)}`;
+
+    // 2. Check if file exists (need SHA for update)
+    let sha = null;
+    const getRes = await fetch(apiUrl, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json'
+      }
+    });
+    if (getRes.ok) {
+      const data = await getRes.json();
+      sha = data.sha;
+    }
+
+    // 3. PUT file
+    const body = {
+      message: `Upload ${file.name}`,
+      content: base64
+    };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+
+    const result = await putRes.json();
+
+    if (putRes.ok) {
+      const htmlUrl = result.content.html_url;
+      const rawUrl  = result.content.download_url;
+      msgBox.innerHTML = `
+        <div class="msg ok">✅ Upload successful!</div>
+        <div class="link">
+          <strong>File page:</strong><br>
+          <a href="${htmlUrl}" target="_blank">${htmlUrl}</a><br><br>
+          <strong>Direct download:</strong><br>
+          <a href="${rawUrl}" target="_blank">${rawUrl}</a>
+        </div>`;
+    } else {
+      showMsg(`Upload failed: ${result.message || putRes.status}`, false);
+    }
+  } catch (err) {
+    showMsg(`Error: ${err.message}`, false);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function showMsg(text, ok) {
+  msgBox.innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${text}</div>`;
+}
+</script>
+</body>
+</html>
